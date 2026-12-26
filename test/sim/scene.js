@@ -182,7 +182,7 @@ export class Table {
     this.ctx.drawImage(this.renderer.domElement, 0, 0);
     this.ctx.filter = 'none';
     const img = this.ctx.getImageData(0, 0, this.o.width, this.o.height), d = img.data;
-    const gain = 1 + this.o.exposure * ((this.hand.visible ? 0.6 : 0) + 0.4 * Math.sin(this.t * 0.35));
+    const gain = (this.o.dimmer ?? 1) * (1 + this.o.exposure * ((this.hand.visible ? 0.6 : 0) + 0.4 * Math.sin(this.t * 0.35)));
     const n = this.o.noise, G = GRAIN, len = G.length - 4;
     for (let i = 0, k = (this.rand() * len) | 0; i < d.length; i += 4) {
       if ((k += 3) >= len) k = (this.rand() * 997) | 0;

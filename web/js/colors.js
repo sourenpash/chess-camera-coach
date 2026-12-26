@@ -13,10 +13,10 @@ function bin(r, g, b) {
 }
 
 /** How likely two readings are the same thing seen twice, relative to chance. */
-export function sameness(px, i, ref) {
+export function sameness(px, i, ref, spread = 1) {
   const r = px[i] - ref[i], g = px[i + 1] - ref[i + 1], b = px[i + 2] - ref[i + 2];
-  const L = (r + g + b) / 3 / SL, a = (r - g) / SC, c = ((r + g) / 2 - b) / SC;
-  return PEAK * Math.exp(-0.5 * (L * L + a * a + c * c));
+  const L = (r + g + b) / 3 / (SL * spread), a = (r - g) / (SC * spread), c = ((r + g) / 2 - b) / (SC * spread);
+  return (PEAK / (spread * spread * spread)) * Math.exp(-0.5 * (L * L + a * a + c * c));
 }
 
 export class ColorModel {
@@ -26,10 +26,10 @@ export class ColorModel {
   }
 
   /** Add the points of one picture under known labels; older ones fade. */
-  learn(px, labels, keep = 0.7) {
+  learn(px, labels, keep = 0.7, skip = null) {
     for (let l = 0; l < 4; l++) for (let b = 0; b < BINS; b++) this.counts[l][b] *= keep;
     for (let i = 0; i < labels.length; i++)
-      if (labels[i] < 4) this.counts[labels[i]][bin(px[i * 3], px[i * 3 + 1], px[i * 3 + 2])]++;
+      if (labels[i] < 4 && (!skip || !skip[i])) this.counts[labels[i]][bin(px[i * 3], px[i * 3 + 1], px[i * 3 + 2])]++;
     for (let l = 0; l < 4; l++) this.density[l] = smooth(this.counts[l]);
   }
 

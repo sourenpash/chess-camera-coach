@@ -19,9 +19,19 @@ function equalise(px, ref) {
   for (let c = 0; c < 3; c++) {
     for (let i = 0; i < r.length; i++) r[i] = (ref[i * 6 + c] + 12) / (px[i * 6 + c] + 12);
     r.sort();
-    const g = clip(r[r.length >> 1] - 1, 0.6) + 1;
+    const g = Math.min(6, Math.max(0.4, r[r.length >> 1]));
     for (let i = c; i < POINTS * 3; i += 3) px[i] = (px[i] + 12) * g - 12;
   }
+  return px;
+}
+
+/** Lift a dim picture so its brightest parts use the full range, in place. */
+function brighten(px) {
+  const v = new Float32Array(POINTS);
+  for (let i = 0; i < POINTS; i++) v[i] = Math.max(px[i * 3], px[i * 3 + 1], px[i * 3 + 2]);
+  v.sort();
+  const g = Math.min(4, 225 / Math.max(30, v[Math.floor(POINTS * 0.95)]));
+  if (g > 1.05) for (let i = 0; i < px.length; i++) px[i] *= g;
   return px;
 }
 
@@ -47,7 +57,7 @@ export function orientBoard(frame, corners, pos) {
 export function readability(frame, corners, pos) {
   const H = homographyFromCorners(corners);
   if (!H) return { score: -1e9, fit: 0 };
-  const px = samplePoints(frame, H, new Float32Array(POINTS * 3));
+  const px = brighten(samplePoints(frame, H, new Float32Array(POINTS * 3)));
   const labels = new SightLines(H, frame.width, frame.height).labels(pos);
   const model = new ColorModel();
   model.learn(px, labels, 0);
@@ -75,7 +85,9 @@ export class BoardTracker {
     this.settle = 420;                       // ms of stillness before reading
     this.px = new Float32Array(POINTS * 3);
     this.prev = null;
-    this.lastTime = 0;
+    this.noise = 6;                          // typical flicker of a point
+    this.refOdd = new Uint8Array(POINTS);    // points whose stored picture is not trusted
+    this.held = new Uint8Array(POINTS);      // points where an older picture was kept
   }
 
   /** Lock on to the board while the given position is standing on it. */
@@ -88,7 +100,8 @@ export class BoardTracker {
     this.sight = new SightLines(H, frame.width, frame.height);
     this.sightH = H;
     this.labels = this.sight.labels(this.pos);
-    this.ref = samplePoints(frame, H, new Float32Array(POINTS * 3)).slice();
+    this.ref = brighten(samplePoints(frame, H, new Float32Array(POINTS * 3)));
+    this.refOdd.fill(0); this.held.fill(0);
     this.colors = new ColorModel();
     this.colors.learn(this.ref, this.labels, 0);
     this.aligner = new Aligner(frame, H);
@@ -98,6 +111,7 @@ export class BoardTracker {
     this.vote = null;
     this.oddSince = null;
     this.lostSince = null;
+    this.quietSince = null;
     return true;
   }
 
@@ -129,10 +143,12 @@ export class BoardTracker {
 
   /**
    * candidates: [{ id, changes: [[square, piece], ...] }]
+   * catchUp: optional function returning candidates two moves deep, used when
+   * no single move fits because an earlier one went unseen.
    * Returns { state, move?, guesses?, corners }, where state is one of
    * 'moving', 'settling', 'watching', 'blocked', 'unsure', 'lost', 'move'.
    */
-  process(frame, candidates, now) {
+  process(frame, candidates, now, catchUp) {
     if (!this.H) return { state: 'lost' };
     if (frame.width !== this.size[0] || frame.height !== this.size[1]) return { state: 'lost', reason: 'resized' };
 
@@ -142,8 +158,16 @@ export class BoardTracker {
 
     let busy = 0;
     if (this.prev) {
-      for (let i = 0; i < POINTS * 3; i += 3)
-        if (Math.abs(px[i] - this.prev[i]) + Math.abs(px[i + 1] - this.prev[i + 1]) + Math.abs(px[i + 2] - this.prev[i + 2]) > 54) busy++;
+      const step = new Float32Array(POINTS);
+      for (let i = 0; i < POINTS; i++) {
+        const k = i * 3;
+        step[i] = Math.abs(px[k] - this.prev[k]) + Math.abs(px[k + 1] - this.prev[k + 1]) + Math.abs(px[k + 2] - this.prev[k + 2]);
+      }
+      // In poor light every point flickers; only count what stands out.
+      const flicker = Float32Array.from(step).sort()[POINTS >> 1];
+      this.noise += 0.2 * (Math.min(flicker, 60) - this.noise);
+      const cut = Math.max(54, 5 * this.noise);
+      for (let i = 0; i < POINTS; i++) if (step[i] > cut) busy++;
       busy /= POINTS;
     } else { this.prev = new Float32Array(POINTS * 3); busy = 1; }
     this.prev.set(px);
@@ -151,7 +175,7 @@ export class BoardTracker {
     const out = (state, extra) => ({ state, corners: this.corners, activity: busy, ...extra });
 
     if (busy > 0.012 || a.shift > 0.08) {
-      this.stillSince = null; this.avg = null; this.vote = null; this.oddSince = null;
+      this.stillSince = null; this.avg = null; this.vote = null; this.oddSince = null; this.quietSince = null;
       return out('moving');
     }
     if (this.stillSince === null) this.stillSince = now;
@@ -159,13 +183,14 @@ export class BoardTracker {
     else for (let i = 0; i < px.length; i++) this.avg[i] += 0.35 * (px[i] - this.avg[i]);
     if (now - this.stillSince < this.settle) return out('settling');
 
-    if (this.pendingRelearn) { this.pendingRelearn = false; this.#adopt(frame); return out('watching'); }
+    if (this.pendingRelearn) { this.pendingRelearn = false; this.refStale = true; this.#adopt(frame); return out('watching'); }
 
-    const read = this.read(this.avg, candidates);
+    const read = this.read(this.avg, candidates, this.oddSince !== null && now - this.oddSince > 900);
     this.lastRead = read;
     if (read.quiet) {
       this.vote = null; this.oddSince = null; this.lostSince = null; this.refStale = false;
-      this.#drift(this.avg);
+      if (this.quietSince === null) this.quietSince = now;
+      this.#drift(this.avg, now - this.quietSince > 4000);
       return out('watching');
     }
     if (read.clear) {
@@ -185,23 +210,30 @@ export class BoardTracker {
       return out(waited > 900 ? 'blocked' : 'settling');
     }
     this.lostSince = null;
+    if (waited > 500 && catchUp) {
+      const deep = this.read(this.avg, catchUp(), waited > 900);
+      if (deep.clear && deep.best.score > read.best.score + 20) {
+        this.lastRead = deep;
+        return out('move', { move: deep.best.id, margin: deep.margin });
+      }
+    }
     if (waited > 1600) return out('unsure', { guesses: read.top.slice(0, 3).filter((c) => c.score > 0).map((c) => c.id) });
     return out('settling');
   }
 
   /** Score the candidates against one averaged reading of the board. */
-  read(px, candidates) {
+  read(px, candidates, patient = false) {
     const { sight, labels, pos, colors, ref } = this;
-    const stale = this.refStale ? 0 : 0.7;
+    const spread = Math.min(2.5, Math.max(1, this.noise / 14));
     const same = new Float32Array(POINTS), dens = new Float32Array(POINTS * 4);
     for (let i = 0; i < POINTS; i++) {
-      same[i] = stale ? sameness(px, i * 3, ref) : 0;
+      same[i] = this.refStale || this.refOdd[i] ? -1 : sameness(px, i * 3, ref, spread);
       for (let l = 0; l < 4; l++) dens[i * 4 + l] = colors.of(l, px, i * 3);
     }
     const like = (i, l, l0) => {
-      if (l === UNSURE) return FLOOR + 0.25 * same[i] + 0.19 * (dens[i * 4] + dens[i * 4 + 1] + dens[i * 4 + 2] + dens[i * 4 + 3]);
+      if (l === UNSURE) return FLOOR + 0.25 * Math.max(0, same[i]) + 0.19 * (dens[i * 4] + dens[i * 4 + 1] + dens[i * 4 + 2] + dens[i * 4 + 3]);
       const d = dens[i * 4 + l];
-      return FLOOR + (l === l0 ? stale * same[i] + (1 - stale) * d : d);
+      return FLOOR + (l === l0 && same[i] >= 0 ? 0.7 * same[i] + 0.3 * d : d);
     };
     const now = new Float32Array(POINTS);
     let strange = 0;
@@ -212,7 +244,7 @@ export class BoardTracker {
     const stamp = new Int32Array(POINTS).fill(-1);
     const scored = candidates.map((cand, n) => {
       for (const [s, p] of cand.changes) over[s] = p;
-      let score = 0, weakest = Infinity;
+      let score = 0, weakest = 0;
       const perSquare = [];
       for (const [s, p] of cand.changes) {
         if (p === pos[s]) continue;
@@ -226,7 +258,7 @@ export class BoardTracker {
           if (stamp[i] !== n) { stamp[i] = n; score += d; }
         }
         perSquare.push([s, sum, cnt]);
-        if (cnt >= 3) weakest = Math.min(weakest, sum / cnt);
+        weakest = Math.min(weakest, sum);
       }
       for (const [s] of cand.changes) over[s] = -1;
       return { id: cand.id, cand, score, weakest, perSquare };
@@ -253,16 +285,20 @@ export class BoardTracker {
     const oddCells = perCell.reduce((n, c) => n + (c > GRID_ODD ? 1 : 0), 0);
     // A half-finished move (king castled, rook not yet) leaves a square whose
     // picture flatly contradicts the move, so no square may score badly.
-    const clear = best.score > 26 && margin > Math.max(16, 0.12 * best.score) && best.weakest > -0.5 && strange < 0.07 && oddCells <= 3;
-    const quiet = !clear && best.score < 18 && changed / POINTS < 0.03 && oddCells <= 1;
+    const clear = best.score > (patient ? 12 : 26) && margin > Math.max(patient ? 8 : 16, 0.12 * best.score) && best.weakest > -16 && strange < 0.07 && oddCells <= 3;
+    const quiet = !clear && best.score < 9 && changed / POINTS < 0.03 && oddCells <= 1;
     return { best, second, margin, clear, quiet, strange, oddCells, changed: changed / POINTS, top: scored.slice(0, 5) };
   }
 
   /** Follow slow lighting changes while nothing is happening. */
-  #drift(px) {
+  #drift(px, settled) {
+    // After a long calm, whatever still looks different (a shadow, a nudged
+    // piece) is simply how the board looks now.
+    if (settled) this.held.fill(0);
     for (let i = 0; i < POINTS * 3; i++) {
       const d = px[i] - this.ref[i];
-      if (Math.abs(d) < 25) this.ref[i] += 0.06 * d;
+      const p = (i / 3) | 0;
+      if (!this.refOdd[p] && !this.held[p] && (settled || Math.abs(d) < 25)) this.ref[i] += 0.06 * d;
     }
   }
 
@@ -276,10 +312,31 @@ export class BoardTracker {
     }
     this.sight = new SightLines(this.H, ...this.size);
     this.sightH = this.H;
+    const before = this.labels;
     this.labels = this.sight.labels(this.pos);
     const px = equalise(samplePoints(frame, this.H, new Float32Array(POINTS * 3)), this.ref);
-    this.ref = px;
-    this.colors.learn(px, this.labels, 0.75);
+    // The next move may already be on the board. Where the picture changed but
+    // this move does not explain it, keep the old picture so it still stands out.
+    const spread = Math.min(2.5, Math.max(1, this.noise / 14));
+    const next = px.slice();
+    this.held.fill(0);
+    for (let i = 0; i < POINTS; i++) {
+      const l = this.labels[i];
+      this.refOdd[i] = 0;
+      if (l === UNSURE) continue;
+      const own = this.colors.of(l, px, i * 3);
+      let other = 0;
+      for (let k = 0; k < 4; k++) if (k !== l) other = Math.max(other, this.colors.of(k, px, i * 3));
+      if (other < 2 * own) continue;
+      if (this.refStale || (before && before[i] !== l)) { this.refOdd[i] = own < 0.15 ? 1 : 0; continue; }
+      if (sameness(px, i * 3, this.ref, spread) < 1) {
+        this.held[i] = 1;
+        for (let c = 0; c < 3; c++) next[i * 3 + c] = this.ref[i * 3 + c];
+      }
+    }
+    this.ref = next;
+    this.quietSince = null;
+    this.colors.learn(next, this.labels, 0.75, this.refOdd);
     this.aligner.setReference(frame, this.H);
     this.avg = null; this.vote = null; this.oddSince = null; this.refStale = false;
   }

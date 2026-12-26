@@ -26,7 +26,17 @@ export function toGray(frame, maxSide = 640) {
       out[y * w + x] = s / n;
     }
   }
+  stretch(out);
   return { g: out, w, h, k };
+}
+
+/** Spread a dim or washed-out picture over the full brightness range. */
+function stretch(g) {
+  const hist = new Uint32Array(256);
+  for (let i = 0; i < g.length; i++) hist[g[i] | 0]++;
+  const at = (share) => { let n = share * g.length, v = 0; while (v < 255 && (n -= hist[v]) > 0) v++; return v; };
+  const lo = at(0.02), hi = at(0.98), gain = Math.min(4, 230 / Math.max(20, hi - lo));
+  if (gain > 1.05) for (let i = 0; i < g.length; i++) g[i] = (g[i] - lo) * gain;
 }
 
 function blur(src, w, h, times) {
