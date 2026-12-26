@@ -4,7 +4,7 @@ const SCRIPT = new URL('../vendor/stockfish/stockfish-19-lite-single.js', import
 const WASM = SCRIPT.replace(/js$/, 'wasm');
 
 /** Start a worker and wait until Stockfish says it is ready. */
-function launch(script, wasm, patience) {
+function launch(script, wasm, patience = 40000) {
   return new Promise((ok, fail) => {
     // The engine takes the address of its WebAssembly file from the hash.
     const worker = new Worker(`${script}#${encodeURIComponent(wasm)}`);
@@ -19,7 +19,23 @@ function launch(script, wasm, patience) {
 async function launchFromMemory() {
   const [js, wasm] = await Promise.all([SCRIPT, WASM].map((u) => fetch(u).then((r) => r.arrayBuffer())));
   const url = (data, type) => URL.createObjectURL(new Blob([data], { type }));
-  return launch(url(js, 'text/javascript'), url(wasm, 'application/wasm'), 20000);
+  return launch(url(js, 'text/javascript'), url(wasm, 'application/wasm'));
+}
+
+/** The ordinary way first; the second joins in if that fails or drags on. */
+function launchEither() {
+  return new Promise((ok, fail) => {
+    let won = false, backup = null;
+    const win = (worker) => {
+      if (won) { worker.terminate(); return; }
+      won = true;
+      clearTimeout(timer);
+      ok(worker);
+    };
+    const second = () => (backup ||= launchFromMemory().then(win));
+    const timer = setTimeout(() => second().catch(() => {}), 5000);
+    launch(SCRIPT, WASM).then(win, () => second().catch(fail));
+  });
 }
 
 export class Engine {
@@ -28,7 +44,7 @@ export class Engine {
     this.searching = false;
     this.queued = null;
     this.current = null;
-    this.ready = launch(SCRIPT, WASM, 6000).catch(launchFromMemory).then((w) => {
+    this.ready = launchEither().then((w) => {
       this.worker = w;
       w.onmessage = (e) => this.#line(String(e.data));
       if (this.queued) { const next = this.queued; this.queued = null; this.#start(next); }
