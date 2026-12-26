@@ -71,6 +71,12 @@ export class SightLines {
     // hits[i] lists [square, sure[6], maybe[6]] with the height of each hit or -1.
     this.hits = new Array(POINTS);
     this.pointsOf = Array.from({ length: 64 }, () => []);
+    // Points beyond the edge of the picture tell us nothing.
+    this.inView = new Uint8Array(POINTS);
+    for (let i = 0; i < POINTS; i++) {
+      const [x, y] = project(H, PX[i], PY[i]);
+      this.inView[i] = x >= 1 && y >= 1 && x < width - 2 && y < height - 2 ? 1 : 0;
+    }
     const STEPS = 14, TOP = 1.75;
     for (let i = 0; i < POINTS; i++) {
       const list = [];
@@ -103,6 +109,7 @@ export class SightLines {
 
   /** Expected label of point i. get(square) returns the piece code there. */
   label(i, get) {
+    if (!this.inView[i]) return UNSURE;
     let zs = -1, zm = -1, seen = ((OWN[i] % 8) + (OWN[i] >> 3)) % 2 ? LIGHT : DARK, doubt = -1;
     for (const h of this.hits[i]) {
       const pc = get(h.sq);

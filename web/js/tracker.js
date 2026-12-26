@@ -38,18 +38,30 @@ function brighten(px) {
 /**
  * Which way round is the board? Tries all four rotations of the corners
  * against a known position and keeps the one whose colours separate best.
- * Returns { corners, fit } where fit is the share of points that agree.
+ * The detector can also be a row out when part of the board is off screen or
+ * hidden, so neighbouring placements are tried too.
+ * Returns { corners, fit, whole } where fit is the share of points that agree
+ * and whole says whether the entire board is in the picture.
  */
 export function orientBoard(frame, corners, pos) {
   let best = null;
-  for (let k = 0; k < 4; k++) {
-    let c = rotateCorners(corners, k);
-    // a1-h1-h8-a8 must run anticlockwise as seen by the camera from above.
-    const cross = (c[1][0] - c[0][0]) * (c[2][1] - c[0][1]) - (c[1][1] - c[0][1]) * (c[2][0] - c[0][0]);
-    if (cross > 0) { c = [c[1], c[0], c[3], c[2]]; }
+  const consider = (c) => {
     const r = readability(frame, c, pos);
     if (!best || r.score > best.score) best = { corners: c, ...r };
+  };
+  // a1-h1-h8-a8 must run anticlockwise as seen from above.
+  const [a, b, d] = corners;
+  const cross = (b[0] - a[0]) * (d[1] - a[1]) - (b[1] - a[1]) * (d[0] - a[0]);
+  const ring = cross > 0 ? [...corners].reverse() : corners;
+  for (let k = 0; k < 4; k++) consider(rotateCorners(ring, k));
+  const H = homographyFromCorners(best.corners);
+  if (H) for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) {
+    if (!dx && !dy) continue;
+    const c = [[0, 0], [8, 0], [8, 8], [0, 8]].map(([x, y]) => project(H, x + dx, y + dy));
+    if (isUsableQuad(c, 400)) consider(c);
   }
+  const m = 2;
+  best.whole = best.corners.every(([x, y]) => x > m && y > m && x < frame.width - m && y < frame.height - m);
   return best;
 }
 
@@ -76,17 +88,20 @@ export function readability(frame, corners, pos) {
   for (let l = 0; l < 4; l++) lum[l] /= 3 * (cnt[l] || 1);
   // White pieces are the brighter ones.
   const order = clip((lum[WHITE] - lum[BLACK]) / 10, 3);
-  return { score: score / n + order, fit: n ? right / n : 0, contrast: lum[WHITE] - lum[BLACK] };
+  // Hidden points lower the score a little, so a full view wins a near tie.
+  const seen = n / POINTS;
+  return { score: n < POINTS / 3 ? -1e9 : score / n + order + 0.5 * seen, fit: n ? right / n : 0, contrast: lum[WHITE] - lum[BLACK] };
 }
 
 export class BoardTracker {
   constructor() {
     this.H = null;
-    this.settle = 420;                       // ms of stillness before reading
+    this.settle = 300;                       // ms of stillness before reading
     this.px = new Float32Array(POINTS * 3);
     this.prev = null;
     this.noise = 6;                          // typical flicker of a point
     this.refOdd = new Uint8Array(POINTS);    // points whose stored picture is not trusted
+    this.stir = new Uint8Array(64);          // moving points on each square
     this.held = new Uint8Array(POINTS);      // points where an older picture was kept
   }
 
@@ -167,14 +182,15 @@ export class BoardTracker {
       const flicker = Float32Array.from(step).sort()[POINTS >> 1];
       this.noise += 0.2 * (Math.min(flicker, 60) - this.noise);
       const cut = Math.max(54, 5 * this.noise);
-      for (let i = 0; i < POINTS; i++) if (step[i] > cut) busy++;
+      this.stir.fill(0);
+      for (let i = 0; i < POINTS; i++) if (step[i] > cut && this.sight.inView[i]) { busy++; this.stir[OWN[i]]++; }
       busy /= POINTS;
     } else { this.prev = new Float32Array(POINTS * 3); busy = 1; }
     this.prev.set(px);
     this.activity = busy;
     const out = (state, extra) => ({ state, corners: this.corners, activity: busy, ...extra });
 
-    if (busy > 0.012 || a.shift > 0.08) {
+    if (busy > 0.035 || a.shift > 0.35) {
       this.stillSince = null; this.avg = null; this.vote = null; this.oddSince = null; this.quietSince = null;
       return out('moving');
     }
@@ -195,6 +211,8 @@ export class BoardTracker {
     }
     if (read.clear) {
       this.lostSince = null;
+      // Overwhelming evidence needs no second look; hands may be back in a moment.
+      if (read.best.score > 60 && read.margin > 40 && read.strange < 0.03) return out('move', { move: read.best.id, margin: read.margin });
       if (this.vote && this.vote.id === read.best.id) {
         if (now - this.vote.since >= 180) return out('move', { move: read.best.id, margin: read.margin });
       } else this.vote = { id: read.best.id, since: now };
@@ -286,8 +304,10 @@ export class BoardTracker {
     // A half-finished move (king castled, rook not yet) leaves a square whose
     // picture flatly contradicts the move, so no square may score badly.
     const clear = best.score > (patient ? 12 : 26) && margin > Math.max(patient ? 8 : 16, 0.12 * best.score) && best.weakest > -16 && strange < 0.07 && oddCells <= 3;
+    // Something still moving on the squares in question means wait.
+    const stirring = best.cand ? best.cand.changes.some(([s]) => this.stir[s] > 5) : false;
     const quiet = !clear && best.score < 9 && changed / POINTS < 0.03 && oddCells <= 1;
-    return { best, second, margin, clear, quiet, strange, oddCells, changed: changed / POINTS, top: scored.slice(0, 5) };
+    return { best, second, margin, clear: clear && !stirring, quiet, strange, oddCells, changed: changed / POINTS, top: scored.slice(0, 5) };
   }
 
   /** Follow slow lighting changes while nothing is happening. */
