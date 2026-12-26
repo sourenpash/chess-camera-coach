@@ -1,5 +1,6 @@
 // Walks through the less common paths of the app: corrections, undo, set-up
-// positions, a covered board, a knocked phone, and coming back to a saved game.
+// positions, a covered board, a knocked phone, losing the camera, turning the
+// phone, and coming back to a saved game.
 import { createRequire } from 'node:module';
 import { serve } from '../serve.mjs';
 import { Chess } from '../../web/vendor/chess.js';
@@ -136,6 +137,22 @@ const flows = {
     await u.click('Start');
     ok('with its moves', (await u.moves()) === 'g1f3 d7d5');
     await u.context.close();
+  },
+  async interruptions() {
+    const t = await open();
+    await t.begin();
+    await t.move('e4'); await t.saw('e2e4');
+    await t.cam.evaluate(() => { const old = window.lastStream; window.asked = 0; const s = window.stream; window.stream = () => { window.asked++; return s(); }; old.getTracks().forEach((x) => x.stop()); });
+    await t.page.waitForTimeout(1800);
+    ok('the camera is reopened after another app took it', (await t.cam.evaluate(() => window.asked)) === 1);
+    await t.move('c5');
+    ok('and play goes on', await t.saw('e2e4 c7c5'), await t.moves());
+    await t.cam.evaluate(() => window.turn());
+    ok('turning the phone looks for the board again', await t.until(() => document.body.dataset.phase === 'align') && await t.found(), await t.text('#align-title'));
+    await t.click('Start');
+    await t.move('Nf3');
+    ok('and the game is kept', await t.saw('e2e4 c7c5 g1f3'), await t.moves());
+    await t.context.close();
   },
 };
 const pick = process.argv.slice(2);

@@ -4,8 +4,9 @@
   "type": "module",
   "scripts": {
     "start": "node test/serve.mjs",
-    "test": "node --test test/unit/",
-    "sim": "node test/sim/run.mjs"
+    "test": "node --test test/unit/*.test.mjs",
+    "sim": "node test/sim/run.mjs",
+    "e2e": "node test/e2e/flows.mjs && node test/e2e/play.mjs"
   },
   "devDependencies": {
     "three": "0.188.0"

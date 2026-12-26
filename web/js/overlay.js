@@ -22,10 +22,13 @@ export class Overlay {
     this.corners = null; this.advice = null;
   }
 
+  /** Match the picture's size. Returns true when it changed from another one. */
   size(w, h) {
-    if (this.w === w && this.h === h) return;
+    if (this.w === w && this.h === h) return false;
+    const changed = !!this.w;
     this.w = w; this.h = h;
     this.svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
+    return changed;
   }
 
   /** good: the pieces match, so the outline is shown as settled. */

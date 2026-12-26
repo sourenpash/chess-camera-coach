@@ -11,6 +11,7 @@ import { ColorModel, sameness } from './colors.js';
 import { Aligner } from './align.js';
 
 const FLOOR = 0.02;            // chance that a point shows something unexpected
+const ODD = 9;                 // unexplained points (of 36) that make a square odd
 const clip = (v, m) => (v > m ? m : v < -m ? -m : v);
 
 /** Match brightness and white balance of px to ref, in place. */
@@ -132,6 +133,9 @@ export class BoardTracker {
     this.lostSince = null;
     this.lookedAt = 0;
     this.quietSince = null;
+    this.pendingRelearn = false;
+    this.refStale = false;
+    this.fresh = true;                       // the first picture may be blurred
     return true;
   }
 
@@ -155,7 +159,10 @@ export class BoardTracker {
       const [a, b] = project(this.H, x, y), [c, d] = project(this.sightH, x, y);
       moved = Math.max(moved, Math.hypot(a - c, b - d));
     }
-    if (moved < 0.02 * Math.max(...this.size)) return;
+    const share = moved / Math.max(...this.size);
+    if (share < 0.02) return;
+    // From a new angle pieces hide other squares, so the old picture is no guide.
+    if (share > 0.04) this.refStale = true;
     this.sight = new SightLines(this.H, ...this.size);
     this.sightH = this.H;
     this.labels = this.sight.labels(this.pos);
@@ -205,12 +212,19 @@ export class BoardTracker {
     else for (let i = 0; i < px.length; i++) this.avg[i] += 0.35 * (px[i] - this.avg[i]);
     if (now - this.stillSince < this.settle) return out('settling');
 
-    if (this.pendingRelearn) { this.pendingRelearn = false; this.refStale = true; this.#adopt(frame); return out('watching'); }
+    if (this.pendingRelearn) {
+      // The board should now match what we were told, so take a new picture,
+      // unless the next move has clearly been played already.
+      this.pendingRelearn = false;
+      this.refStale = true;
+      if (!this.read(this.avg, candidates).clear) { this.#adopt(frame); return out('watching'); }
+    }
 
     const read = this.read(this.avg, candidates, this.oddSince !== null && now - this.oddSince > 900);
     this.lastRead = read;
     if (read.quiet) {
-      this.vote = null; this.oddSince = null; this.lostSince = null; this.refStale = false;
+      this.vote = null; this.oddSince = null; this.lostSince = null;
+      if (this.refStale || this.fresh) { this.refStale = true; this.#adopt(frame); return out('watching'); }
       if (this.quietSince === null) this.quietSince = now;
       this.#drift(this.avg, now - this.quietSince > 4000);
       return out('watching');
@@ -250,6 +264,9 @@ export class BoardTracker {
         return out('move', { move: deep.best.id, margin: deep.margin });
       }
     }
+    // Tapping Start shakes the phone. If no move explains the difference from
+    // that first picture, the picture was at fault.
+    if (this.fresh && waited > 1200 && read.oddCells <= 4) { this.refStale = true; this.#adopt(frame); return out('watching'); }
     // A move leaves a few odd squares; an arm leaves a trail of them.
     if (read.oddCells > 4) return out(waited > 900 ? 'blocked' : 'settling');
     if (waited > 1600) return out('unsure', { guesses: read.top.slice(0, 3).filter((c) => c.score > 0).map((c) => c.id) });
@@ -280,23 +297,21 @@ export class BoardTracker {
     const scored = candidates.map((cand, n) => {
       for (const [s, p] of cand.changes) over[s] = p;
       let score = 0, weakest = 0;
-      const perSquare = [];
       for (const [s, p] of cand.changes) {
         if (p === pos[s]) continue;
-        let sum = 0, cnt = 0;
+        let sum = 0;
         for (const i of sight.pointsOf[s]) {
           const l = sight.label(i, get);
           if (l === labels[i]) continue;
           const d = clip(Math.log(like(i, l, labels[i]) / now[i]), 6);
           // A square is judged on points both positions are sure about.
-          if (l !== UNSURE && labels[i] !== UNSURE) { sum += d; cnt++; }
+          if (l !== UNSURE && labels[i] !== UNSURE) sum += d;
           if (stamp[i] !== n) { stamp[i] = n; score += d; }
         }
-        perSquare.push([s, sum, cnt]);
         weakest = Math.min(weakest, sum);
       }
       for (const [s] of cand.changes) over[s] = -1;
-      return { id: cand.id, cand, score, weakest, perSquare };
+      return { id: cand.id, cand, score, weakest };
     });
     scored.sort((a, b) => b.score - a.score);
     const best = scored[0] || { score: -Infinity, weakest: 0 }, second = scored[1];
@@ -317,7 +332,7 @@ export class BoardTracker {
       if (after[i] !== UNSURE && like(i, after[i], labels[i]) < 0.12) { strange++; perCell[OWN[i]]++; }
     }
     strange /= POINTS;
-    const oddCells = perCell.reduce((n, c) => n + (c > GRID_ODD ? 1 : 0), 0);
+    const oddCells = perCell.reduce((n, c) => n + (c > ODD ? 1 : 0), 0);
     // A hand that pauses over the board hides squares and can pass for a piece,
     // so nothing may be left unexplained.
     // A half-finished move (king castled, rook not yet) leaves a square whose
@@ -325,7 +340,7 @@ export class BoardTracker {
     const clear = best.score > (patient ? 12 : 26) && margin > Math.max(patient ? 8 : 16, 0.12 * best.score) && best.weakest > -16 && strange < 0.07 && oddCells <= (patient ? 1 : 0);
     // Something still moving on the squares in question means wait.
     const stirring = best.cand ? best.cand.changes.some(([s]) => this.stir[s] > 5) : false;
-    const quiet = !clear && best.score < 9 && changed / POINTS < 0.03 && oddCells <= 1;
+    const quiet = !clear && best.score < 12 && changed / POINTS < 0.03 && oddCells <= 1;
     return { best, second, margin, clear: clear && !stirring, quiet, strange, oddCells, changed: changed / POINTS, top: scored.slice(0, 5) };
   }
 
@@ -377,7 +392,7 @@ export class BoardTracker {
     this.quietSince = null;
     this.colors.learn(next, this.labels, 0.75, this.refOdd);
     this.aligner.setReference(frame, this.H);
-    this.avg = null; this.vote = null; this.oddSince = null; this.refStale = false;
+    this.avg = null; this.vote = null; this.oddSince = null; this.refStale = this.fresh = false;
   }
 
   /** Accept a move the camera has just seen. */
@@ -410,5 +425,3 @@ export class BoardTracker {
     return true;
   }
 }
-
-const GRID_ODD = 9;            // unexplained points (of 36) that make a square odd

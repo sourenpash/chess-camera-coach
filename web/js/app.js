@@ -198,7 +198,11 @@ function sayAlign(title, help, dot = '') {
 }
 
 const placed = () => (S.game.fen().split(' ')[0] === START_FEN.split(' ')[0]
-  ? 'Set the pieces up for a new game.' : 'Set the pieces up as they were when we stopped.');
+  ? 'Set the pieces up for a new game.'
+  : S.game.history().length ? 'Set the pieces up as they were when we stopped.' : 'Set the pieces up to match your position.');
+
+/** Largest distance between two sets of corners, whatever their order. */
+const apart = (a, b) => Math.max(...a.map(([x, y]) => Math.min(...b.map(([u, v]) => Math.hypot(x - u, y - v)))));
 
 function alignStep(frame) {
   if (S.manual) return;
@@ -213,9 +217,12 @@ function alignStep(frame) {
     return;
   }
   S.tries = 0;
+  // Checking the pieces is the slow part, so skip it while nothing changes.
+  const now = performance.now(), last = S.found;
+  if (last?.good && now - last.at < 1500 && apart(hit.corners, last.raw) < 3) return;
   const o = orientBoard(frame, hit.corners, position());
   const good = o.fit >= GOOD_FIT && o.whole;
-  S.found = { ...o, frame };
+  S.found = { ...o, good, raw: hit.corners, at: now };
   // While the pieces do not match, show what was seen rather than the best guess.
   const fits = o.fit >= GOOD_FIT;
   overlay.outline(fits ? o.corners : hit.corners, { good, grid: true, side: fits ? S.side : null });
@@ -240,7 +247,7 @@ function setManual() {
     const f = camera.grab();
     if (!f || !isUsableQuad(corners, 2000)) { $('start').disabled = true; return; }
     const o = orientBoard(f, corners, position(), { nudge: false });
-    S.found = { ...o, frame: f };
+    S.found = o;
     overlay.outline(o.corners, { grid: true, good: o.fit >= GOOD_FIT, side: S.side });
     overlay.drag(o.corners, show, settle);
     // Unusual sets may never reach a high score, so the player decides here.
@@ -262,7 +269,13 @@ function turnBoard() {
 function startPlay() {
   const frame = camera.grab();
   if (!frame || !S.found) return;
-  if (!tracker.start(frame, S.found.corners, position())) return;
+  let { corners } = S.found;
+  if (!S.manual) {
+    // The phone may have moved since the outline was drawn.
+    const hit = detectBoard(frame), o = hit && orientBoard(frame, hit.corners, position());
+    if (o && o.fit >= GOOD_FIT) corners = o.corners;
+  }
+  if (!tracker.start(frame, corners, position())) return;
   overlay.drag(null);
   setPhase('play');
   S.seen = 'watching'; S.banned = null;
@@ -290,7 +303,7 @@ function playStep(frame, now) {
     S.cands = candidatesFor(S.game);
   }
   if (['watching', 'blocked', 'unsure', 'lost'].includes(r.state)) S.seen = r.state;
-  if (r.state === 'moving' && before !== 'unsure') S.seen = 'watching';
+  if (r.state === 'moving' && before === 'blocked') S.seen = 'watching';
   if (r.state === 'unsure') {
     if (before !== 'unsure' || r.guesses.join() !== S.guesses.join()) { S.guesses = r.guesses; renderAdvice(); }
   } else if (S.seen !== before) renderAdvice();
@@ -300,8 +313,10 @@ async function loop() {
   if (!S.running) return;
   const t0 = performance.now();
   const frame = camera.grab();
-  if (frame && !$('sheet').open) {
-    overlay.size(frame.width, frame.height);
+  if (!camera.live) await reopenCamera();
+  else if (frame && !$('sheet').open) {
+    // The phone was turned: corners set in the old picture mean nothing now.
+    if (overlay.size(frame.width, frame.height) && S.phase === 'align') startAlign();
     try { if (S.phase === 'align') alignStep(frame); else if (S.phase === 'play') playStep(frame, t0); }
     catch (e) { console.error(e); }
   }
@@ -314,6 +329,7 @@ async function loop() {
 function startEngine() {
   if (engine) return;
   engine = new Engine();
+  S.noEngine = false;
   engine.ready.catch(() => { engine = null; S.noEngine = true; renderAdvice(); });
 }
 
@@ -363,11 +379,20 @@ function showResume() {
   };
 }
 
-document.addEventListener('visibilitychange', async () => {
-  if (document.visibilityState !== 'visible' || !S.running) return;
-  keepAwake();
-  // iOS stops the camera when the app is in the background.
-  if (!camera.live) { try { await camera.open(); } catch (e) { goHome(); $('home-error').textContent = e.message; $('home-error').hidden = false; } }
+/** iOS takes the camera away in the background, during calls and for other apps. */
+async function reopenCamera() {
+  if (document.visibilityState !== 'visible') return;
+  await new Promise((r) => setTimeout(r, 700));
+  if (!S.running || camera.live) return;               // it often comes back by itself
+  try { await camera.open(); } catch (e) {
+    goHome();
+    $('home-error').textContent = e.message;
+    $('home-error').hidden = false;
+  }
+}
+
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible' && S.running) keepAwake();
 });
 
 /* ---- The correction sheet ---- */

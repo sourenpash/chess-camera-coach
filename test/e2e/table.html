@@ -17,7 +17,14 @@ window.movePiece = async (m) => {                    // m is a verbose chess.js 
 window.reach = (sq, color) => table.handAt(sq, color, 0);
 window.knock = (b) => Object.assign(table.bump, b);
 (function draw() { const n = performance.now(); table.frame((n - last) / 1000); last = n; setTimeout(draw, 30); })();
-window.stream = () => table.canvas.captureStream(20);
+window.stream = () => (window.lastStream = table.canvas.captureStream(20));
+window.turn = () => {                                // the phone is turned on its side
+  const o = table.o;
+  [o.width, o.height] = [o.height, o.width];
+  table.renderer.setSize(o.width, o.height, false);
+  Object.assign(table.canvas, { width: o.width, height: o.height });
+  Object.assign(table.camera, { aspect: o.width / o.height, fov: 48 }).updateProjectionMatrix();
+};
 window.table = table;
 window.ready = true;
 </script>
