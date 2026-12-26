@@ -1,0 +1,318 @@
+// Follows a game through the camera.
+//
+// Feed it frames and the list of legal moves. It waits for hands to leave,
+// scores every legal move by how well the resulting position explains the
+// picture, and reports a move only when one clearly beats all the others.
+
+import { homographyFromCorners, cornersOf, isUsableQuad, rotateCorners, project } from './geometry.js';
+import { detectBoard, snapCorners } from './detect.js';
+import { SightLines, samplePoints, POINTS, OWN, UNSURE, WHITE, BLACK } from './view.js';
+import { ColorModel, sameness } from './colors.js';
+import { Aligner } from './align.js';
+
+const FLOOR = 0.02;            // chance that a point shows something unexpected
+const clip = (v, m) => (v > m ? m : v < -m ? -m : v);
+
+/** Match brightness and white balance of px to ref, in place. */
+function equalise(px, ref) {
+  const r = new Float32Array(Math.floor(POINTS / 2));
+  for (let c = 0; c < 3; c++) {
+    for (let i = 0; i < r.length; i++) r[i] = (ref[i * 6 + c] + 12) / (px[i * 6 + c] + 12);
+    r.sort();
+    const g = clip(r[r.length >> 1] - 1, 0.6) + 1;
+    for (let i = c; i < POINTS * 3; i += 3) px[i] = (px[i] + 12) * g - 12;
+  }
+  return px;
+}
+
+/**
+ * Which way round is the board? Tries all four rotations of the corners
+ * against a known position and keeps the one whose colours separate best.
+ * Returns { corners, fit } where fit is the share of points that agree.
+ */
+export function orientBoard(frame, corners, pos) {
+  let best = null;
+  for (let k = 0; k < 4; k++) {
+    let c = rotateCorners(corners, k);
+    // a1-h1-h8-a8 must run anticlockwise as seen by the camera from above.
+    const cross = (c[1][0] - c[0][0]) * (c[2][1] - c[0][1]) - (c[1][1] - c[0][1]) * (c[2][0] - c[0][0]);
+    if (cross > 0) { c = [c[1], c[0], c[3], c[2]]; }
+    const r = readability(frame, c, pos);
+    if (!best || r.score > best.score) best = { corners: c, ...r };
+  }
+  return best;
+}
+
+/** How well a picture matches a known position, with colours learned from it. */
+export function readability(frame, corners, pos) {
+  const H = homographyFromCorners(corners);
+  if (!H) return { score: -1e9, fit: 0 };
+  const px = samplePoints(frame, H, new Float32Array(POINTS * 3));
+  const labels = new SightLines(H, frame.width, frame.height).labels(pos);
+  const model = new ColorModel();
+  model.learn(px, labels, 0);
+  let right = 0, n = 0, score = 0;
+  const lum = [0, 0, 0, 0], cnt = [0, 0, 0, 0];
+  for (let i = 0; i < POINTS; i++) {
+    const l = labels[i];
+    if (l === UNSURE) continue;
+    n++; cnt[l]++;
+    lum[l] += px[i * 3] + px[i * 3 + 1] + px[i * 3 + 2];
+    let top = 0, arg = -1;
+    for (let k = 0; k < 4; k++) { const d = model.of(k, px, i * 3); if (d > top) { top = d; arg = k; } }
+    if (arg === l) right++;
+    score += Math.log(FLOOR + model.of(l, px, i * 3));
+  }
+  for (let l = 0; l < 4; l++) lum[l] /= 3 * (cnt[l] || 1);
+  // White pieces are the brighter ones.
+  const order = clip((lum[WHITE] - lum[BLACK]) / 10, 3);
+  return { score: score / n + order, fit: n ? right / n : 0, contrast: lum[WHITE] - lum[BLACK] };
+}
+
+export class BoardTracker {
+  constructor() {
+    this.H = null;
+    this.settle = 420;                       // ms of stillness before reading
+    this.px = new Float32Array(POINTS * 3);
+    this.prev = null;
+    this.lastTime = 0;
+  }
+
+  /** Lock on to the board while the given position is standing on it. */
+  start(frame, corners, pos) {
+    const H = homographyFromCorners(corners);
+    if (!H || !isUsableQuad(corners, 400)) return false;
+    this.H = H;
+    this.pos = Uint8Array.from(pos);
+    this.size = [frame.width, frame.height];
+    this.sight = new SightLines(H, frame.width, frame.height);
+    this.sightH = H;
+    this.labels = this.sight.labels(this.pos);
+    this.ref = samplePoints(frame, H, new Float32Array(POINTS * 3)).slice();
+    this.colors = new ColorModel();
+    this.colors.learn(this.ref, this.labels, 0);
+    this.aligner = new Aligner(frame, H);
+    this.avg = null;
+    this.prev = null;
+    this.stillSince = null;
+    this.vote = null;
+    this.oddSince = null;
+    this.lostSince = null;
+    return true;
+  }
+
+  get corners() { return this.H && cornersOf(this.H); }
+
+  /** The position changed for a reason other than the camera (undo, tap). */
+  setPosition(pos, { relearn = false } = {}) {
+    this.pos = Uint8Array.from(pos);
+    if (this.sight) this.labels = this.sight.labels(this.pos);
+    this.vote = null;
+    this.oddSince = null;
+    // The board may not match yet, so trust colours rather than the old picture.
+    this.refStale = !relearn;
+    this.pendingRelearn = relearn;
+  }
+
+  #refreshSight() {
+    // Rebuild lines of sight when the viewpoint has moved noticeably.
+    let moved = 0;
+    for (const [x, y] of [[0, 0], [8, 0], [8, 8], [0, 8]]) {
+      const [a, b] = project(this.H, x, y), [c, d] = project(this.sightH, x, y);
+      moved = Math.max(moved, Math.hypot(a - c, b - d));
+    }
+    if (moved < 0.02 * Math.max(...this.size)) return;
+    this.sight = new SightLines(this.H, ...this.size);
+    this.sightH = this.H;
+    this.labels = this.sight.labels(this.pos);
+  }
+
+  /**
+   * candidates: [{ id, changes: [[square, piece], ...] }]
+   * Returns { state, move?, guesses?, corners }, where state is one of
+   * 'moving', 'settling', 'watching', 'blocked', 'unsure', 'lost', 'move'.
+   */
+  process(frame, candidates, now) {
+    if (!this.H) return { state: 'lost' };
+    if (frame.width !== this.size[0] || frame.height !== this.size[1]) return { state: 'lost', reason: 'resized' };
+
+    const a = this.aligner.align(frame, this.H);
+    if (a.shift > 0.004) { this.H = a.H; this.#refreshSight(); }
+    const px = equalise(samplePoints(frame, this.H, this.px), this.ref);
+
+    let busy = 0;
+    if (this.prev) {
+      for (let i = 0; i < POINTS * 3; i += 3)
+        if (Math.abs(px[i] - this.prev[i]) + Math.abs(px[i + 1] - this.prev[i + 1]) + Math.abs(px[i + 2] - this.prev[i + 2]) > 54) busy++;
+      busy /= POINTS;
+    } else { this.prev = new Float32Array(POINTS * 3); busy = 1; }
+    this.prev.set(px);
+    this.activity = busy;
+    const out = (state, extra) => ({ state, corners: this.corners, activity: busy, ...extra });
+
+    if (busy > 0.012 || a.shift > 0.08) {
+      this.stillSince = null; this.avg = null; this.vote = null; this.oddSince = null;
+      return out('moving');
+    }
+    if (this.stillSince === null) this.stillSince = now;
+    if (!this.avg) { this.avg = Float32Array.from(px); }
+    else for (let i = 0; i < px.length; i++) this.avg[i] += 0.35 * (px[i] - this.avg[i]);
+    if (now - this.stillSince < this.settle) return out('settling');
+
+    if (this.pendingRelearn) { this.pendingRelearn = false; this.#adopt(frame); return out('watching'); }
+
+    const read = this.read(this.avg, candidates);
+    this.lastRead = read;
+    if (read.quiet) {
+      this.vote = null; this.oddSince = null; this.lostSince = null; this.refStale = false;
+      this.#drift(this.avg);
+      return out('watching');
+    }
+    if (read.clear) {
+      this.lostSince = null;
+      if (this.vote && this.vote.id === read.best.id) {
+        if (now - this.vote.since >= 180) return out('move', { move: read.best.id, margin: read.margin });
+      } else this.vote = { id: read.best.id, since: now };
+      return out('settling');
+    }
+    this.vote = null;
+    if (this.oddSince === null) this.oddSince = now;
+    const waited = now - this.oddSince;
+    if (read.strange > 0.2) {
+      // Most of the picture disagrees: an arm is resting there or the phone moved.
+      if (this.lostSince === null) this.lostSince = now;
+      if (now - this.lostSince > 1200) { this.lostSince = now; if (this.relocate(frame)) return out('settling'); }
+      return out(waited > 900 ? 'blocked' : 'settling');
+    }
+    this.lostSince = null;
+    if (waited > 1600) return out('unsure', { guesses: read.top.slice(0, 3).filter((c) => c.score > 0).map((c) => c.id) });
+    return out('settling');
+  }
+
+  /** Score the candidates against one averaged reading of the board. */
+  read(px, candidates) {
+    const { sight, labels, pos, colors, ref } = this;
+    const stale = this.refStale ? 0 : 0.7;
+    const same = new Float32Array(POINTS), dens = new Float32Array(POINTS * 4);
+    for (let i = 0; i < POINTS; i++) {
+      same[i] = stale ? sameness(px, i * 3, ref) : 0;
+      for (let l = 0; l < 4; l++) dens[i * 4 + l] = colors.of(l, px, i * 3);
+    }
+    const like = (i, l, l0) => {
+      if (l === UNSURE) return FLOOR + 0.25 * same[i] + 0.19 * (dens[i * 4] + dens[i * 4 + 1] + dens[i * 4 + 2] + dens[i * 4 + 3]);
+      const d = dens[i * 4 + l];
+      return FLOOR + (l === l0 ? stale * same[i] + (1 - stale) * d : d);
+    };
+    const now = new Float32Array(POINTS);
+    let strange = 0;
+    for (let i = 0; i < POINTS; i++) now[i] = like(i, labels[i], labels[i]);
+
+    const over = new Int16Array(64).fill(-1);
+    const get = (s) => (over[s] >= 0 ? over[s] : pos[s]);
+    const stamp = new Int32Array(POINTS).fill(-1);
+    const scored = candidates.map((cand, n) => {
+      for (const [s, p] of cand.changes) over[s] = p;
+      let score = 0, weakest = Infinity;
+      const perSquare = [];
+      for (const [s, p] of cand.changes) {
+        if (p === pos[s]) continue;
+        let sum = 0, cnt = 0;
+        for (const i of sight.pointsOf[s]) {
+          const l = sight.label(i, get);
+          if (l === labels[i]) continue;
+          const d = clip(Math.log(like(i, l, labels[i]) / now[i]), 6);
+          // A square is judged on points both positions are sure about.
+          if (l !== UNSURE && labels[i] !== UNSURE) { sum += d; cnt++; }
+          if (stamp[i] !== n) { stamp[i] = n; score += d; }
+        }
+        perSquare.push([s, sum, cnt]);
+        if (cnt >= 3) weakest = Math.min(weakest, sum / cnt);
+      }
+      for (const [s] of cand.changes) over[s] = -1;
+      return { id: cand.id, cand, score, weakest, perSquare };
+    });
+    scored.sort((a, b) => b.score - a.score);
+    const best = scored[0] || { score: -Infinity, weakest: 0 }, second = scored[1];
+    const margin = best.score - Math.max(0, second ? second.score : 0);
+
+    // How much of the picture stays unexplained by the better of the two stories?
+    let after = labels;
+    if (best.score > 0) {
+      for (const [s, p] of best.cand.changes) over[s] = p;
+      after = new Uint8Array(POINTS);
+      for (let i = 0; i < POINTS; i++) after[i] = sight.label(i, get);
+      for (const [s] of best.cand.changes) over[s] = -1;
+    }
+    const perCell = new Uint8Array(64);
+    let changed = 0;
+    for (let i = 0; i < POINTS; i++) {
+      if (now[i] < 0.12 && labels[i] !== UNSURE) changed++;
+      if (after[i] !== UNSURE && like(i, after[i], labels[i]) < 0.12) { strange++; perCell[OWN[i]]++; }
+    }
+    strange /= POINTS;
+    const oddCells = perCell.reduce((n, c) => n + (c > GRID_ODD ? 1 : 0), 0);
+    // A half-finished move (king castled, rook not yet) leaves a square whose
+    // picture flatly contradicts the move, so no square may score badly.
+    const clear = best.score > 26 && margin > Math.max(16, 0.12 * best.score) && best.weakest > -0.5 && strange < 0.07 && oddCells <= 3;
+    const quiet = !clear && best.score < 18 && changed / POINTS < 0.03 && oddCells <= 1;
+    return { best, second, margin, clear, quiet, strange, oddCells, changed: changed / POINTS, top: scored.slice(0, 5) };
+  }
+
+  /** Follow slow lighting changes while nothing is happening. */
+  #drift(px) {
+    for (let i = 0; i < POINTS * 3; i++) {
+      const d = px[i] - this.ref[i];
+      if (Math.abs(d) < 25) this.ref[i] += 0.06 * d;
+    }
+  }
+
+  /** Take the current picture as the new truth for the current position. */
+  #adopt(frame) {
+    const snapped = snapCorners(frame, cornersOf(this.H));
+    if (snapped) {
+      const unit = Math.hypot(snapped[1][0] - snapped[0][0], snapped[1][1] - snapped[0][1]) / 8;
+      const now = cornersOf(this.H);
+      if (snapped.every(([x, y], i) => Math.hypot(x - now[i][0], y - now[i][1]) < 0.3 * unit)) this.H = homographyFromCorners(snapped);
+    }
+    this.sight = new SightLines(this.H, ...this.size);
+    this.sightH = this.H;
+    this.labels = this.sight.labels(this.pos);
+    const px = equalise(samplePoints(frame, this.H, new Float32Array(POINTS * 3)), this.ref);
+    this.ref = px;
+    this.colors.learn(px, this.labels, 0.75);
+    this.aligner.setReference(frame, this.H);
+    this.avg = null; this.vote = null; this.oddSince = null; this.refStale = false;
+  }
+
+  /** Accept a move the camera has just seen. */
+  commit(frame, pos) {
+    this.pos = Uint8Array.from(pos);
+    this.#adopt(frame);
+  }
+
+  /** Search the whole picture again after the phone was knocked. */
+  relocate(frame) {
+    const found = detectBoard(frame);
+    if (!found) return false;
+    const now = cornersOf(this.H);
+    let best = null;
+    for (const start of [found.corners, [...found.corners].reverse()])
+      for (let k = 0; k < 4; k++) {
+        const c = rotateCorners(start, k);
+        const d = c.reduce((s, [x, y], i) => s + Math.hypot(x - now[i][0], y - now[i][1]), 0);
+        if (!best || d < best.d) best = { d, c };
+      }
+    const H = homographyFromCorners(best.c);
+    if (!H) return false;
+    this.H = H;
+    this.sight = new SightLines(H, ...this.size);
+    this.sightH = H;
+    this.labels = this.sight.labels(this.pos);
+    this.aligner.setReference(frame, H);
+    this.refStale = true;
+    this.avg = null; this.vote = null;
+    return true;
+  }
+}
+
+const GRID_ODD = 14;           // unexplained points (of 36) that make a square odd

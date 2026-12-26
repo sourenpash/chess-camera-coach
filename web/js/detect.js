@@ -279,7 +279,7 @@ function placeWindow(at, lattice, w, h) {
       if (inner < 0.5 * used.size) continue;
       const corners = [[a, b], [a + 8, b], [a + 8, b + 8], [a, b + 8]].map(([p, q]) => project(H, lo[0] + p, lo[1] + q));
       if (!isUsableQuad(corners, (w * h) / 60)) continue;
-      const slack = 0.06 * Math.max(w, h);
+      const slack = 0.015 * Math.max(w, h);
       if (corners.some(([x, y]) => x < -slack || y < -slack || x > w + slack || y > h + slack)) continue;
       let score = 0, solid = 0;
       for (let p = 0; p <= 8; p++) {

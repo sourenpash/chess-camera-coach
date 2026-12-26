@@ -1,0 +1,13 @@
+{
+  "name": "chess-camera-coach",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node test/serve.mjs",
+    "test": "node --test test/unit/",
+    "sim": "node test/sim/run.mjs"
+  },
+  "devDependencies": {
+    "three": "0.188.0"
+  }
+}
