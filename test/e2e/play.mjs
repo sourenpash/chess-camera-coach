@@ -34,7 +34,7 @@ const cam = page.frame({ url: /table\.html/ });
 const real = new Chess(), rand = rng(+process.env.SEED || 5);
 await cam.evaluate((f) => window.setPosition(f), real.fen());
 await page.waitForTimeout(300); await shot('1-home');
-if (SIDE === 'b') await page.getByText('Black', { exact: true }).click();
+if (SIDE === 'b') await page.getByRole('radio', { name: 'Black' }).check();
 await page.getByRole('button', { name: 'Open camera' }).click();
 await page.waitForFunction(() => !document.getElementById('start').disabled, null, { timeout: 20000 });
 await shot('2-found');

@@ -1,0 +1,476 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 46;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		0800AD3B5844E4ACEB40D006 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 7FE447E1C6AC62F3C8B76E46 /* Assets.xcassets */; };
+		545316F97F5DC4ABC8686E3B /* web in Resources */ = {isa = PBXBuildFile; fileRef = 745E90B8B2F35F47ADA71D42 /* web */; };
+		5A2C2EFBA939DD8ACE262B76 /* ChessCameraCoachApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9E9C1F92B25ABA10DDB86932 /* ChessCameraCoachApp.swift */; };
+		8C92EDC6776B95BD34C2E7D3 /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 565FA99C005AEEC2FB268C1D /* Foundation.framework */; };
+		CF442DB664FFF83BAD565942 /* CoachWebView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F44C64B7998D3FF39F77A185 /* CoachWebView.swift */; };
+		DE2D2D64273A4DCAAD0D09F7 /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 565FA99C005AEEC2FB268C1D /* Foundation.framework */; };
+		EF71BF654D60CB9B7CCC548B /* WebAppTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7CA904AB8A29C5EA2CEA9DD /* WebAppTests.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		C2C10C9125D1E5ED421717A4 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 4E3814E956466606B14381BF /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = BD87908D531B63B066FEBDF4;
+			remoteInfo = ChessCameraCoach;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXFileReference section */
+		1D26CD6CB00BFECA347076A5 /* Info.plist */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		2C8B398F287DC53DFFE4B029 /* ChessCameraCoachTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = ChessCameraCoachTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		4D930BFA9888F5884F00CA83 /* ChessCameraCoach.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = ChessCameraCoach.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		565FA99C005AEEC2FB268C1D /* Foundation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Foundation.framework; path = Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS26.0.sdk/System/Library/Frameworks/Foundation.framework; sourceTree = DEVELOPER_DIR; };
+		745E90B8B2F35F47ADA71D42 /* web */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = folder; name = web; path = ../web; sourceTree = "<group>"; };
+		7FE447E1C6AC62F3C8B76E46 /* Assets.xcassets */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		9E9C1F92B25ABA10DDB86932 /* ChessCameraCoachApp.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ChessCameraCoachApp.swift; sourceTree = "<group>"; };
+		A7CA904AB8A29C5EA2CEA9DD /* WebAppTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = WebAppTests.swift; sourceTree = "<group>"; };
+		F44C64B7998D3FF39F77A185 /* CoachWebView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = CoachWebView.swift; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		99BBCCB21740D7757943ECE9 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				DE2D2D64273A4DCAAD0D09F7 /* Foundation.framework in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		E4BD91402795F9E7C2B263F7 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				8C92EDC6776B95BD34C2E7D3 /* Foundation.framework in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		3CDA0026BA2013A13158226F = {
+			isa = PBXGroup;
+			children = (
+				D97FC1FC3206C5E7527451E7 /* Products */,
+				8FD9510A9CFEE87534FA0A5F /* Frameworks */,
+				523347F531DE8DFE322704E5 /* App */,
+				745E90B8B2F35F47ADA71D42 /* web */,
+				BD9A77D86141082ADBF8512F /* Tests */,
+			);
+			sourceTree = "<group>";
+		};
+		523347F531DE8DFE322704E5 /* App */ = {
+			isa = PBXGroup;
+			children = (
+				9E9C1F92B25ABA10DDB86932 /* ChessCameraCoachApp.swift */,
+				F44C64B7998D3FF39F77A185 /* CoachWebView.swift */,
+				1D26CD6CB00BFECA347076A5 /* Info.plist */,
+				7FE447E1C6AC62F3C8B76E46 /* Assets.xcassets */,
+			);
+			name = App;
+			path = App;
+			sourceTree = "<group>";
+		};
+		8FD9510A9CFEE87534FA0A5F /* Frameworks */ = {
+			isa = PBXGroup;
+			children = (
+				EFE9D3A581DDCBFECFBB3EB0 /* iOS */,
+			);
+			name = Frameworks;
+			sourceTree = "<group>";
+		};
+		BD9A77D86141082ADBF8512F /* Tests */ = {
+			isa = PBXGroup;
+			children = (
+				A7CA904AB8A29C5EA2CEA9DD /* WebAppTests.swift */,
+			);
+			name = Tests;
+			path = Tests;
+			sourceTree = "<group>";
+		};
+		D97FC1FC3206C5E7527451E7 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				4D930BFA9888F5884F00CA83 /* ChessCameraCoach.app */,
+				2C8B398F287DC53DFFE4B029 /* ChessCameraCoachTests.xctest */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		EFE9D3A581DDCBFECFBB3EB0 /* iOS */ = {
+			isa = PBXGroup;
+			children = (
+				565FA99C005AEEC2FB268C1D /* Foundation.framework */,
+			);
+			name = iOS;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		75D420B96359E757B04F80A4 /* ChessCameraCoachTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 0F2E85AF34E460D4D6A62E3B /* Build configuration list for PBXNativeTarget "ChessCameraCoachTests" */;
+			buildPhases = (
+				4BB4D5AEDFC6F2E3028B76C3 /* Sources */,
+				E4BD91402795F9E7C2B263F7 /* Frameworks */,
+				01EED0AA0C8050837519400D /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				080E083D8F05BF220ACFCAC4 /* PBXTargetDependency */,
+			);
+			name = ChessCameraCoachTests;
+			productName = ChessCameraCoachTests;
+			productReference = 2C8B398F287DC53DFFE4B029 /* ChessCameraCoachTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+		BD87908D531B63B066FEBDF4 /* ChessCameraCoach */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 8361F5D11696A7A7234D3733 /* Build configuration list for PBXNativeTarget "ChessCameraCoach" */;
+			buildPhases = (
+				E75D6768733D4BA21D9FA2FF /* Sources */,
+				99BBCCB21740D7757943ECE9 /* Frameworks */,
+				433FF8AB5CCEA7BF2D6B49A3 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = ChessCameraCoach;
+			productName = ChessCameraCoach;
+			productReference = 4D930BFA9888F5884F00CA83 /* ChessCameraCoach.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		4E3814E956466606B14381BF /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				LastSwiftUpdateCheck = 1600;
+				LastUpgradeCheck = 1600;
+				TargetAttributes = {
+					75D420B96359E757B04F80A4 = {
+						CreatedOnToolsVersion = 16.0;
+						TestTargetID = BD87908D531B63B066FEBDF4;
+					};
+					BD87908D531B63B066FEBDF4 = {
+						CreatedOnToolsVersion = 16.0;
+					};
+				};
+			};
+			buildConfigurationList = D34D0EE3E791CDECD419B72F /* Build configuration list for PBXProject "ChessCameraCoach" */;
+			compatibilityVersion = "Xcode 3.2";
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				Base,
+			);
+			mainGroup = 3CDA0026BA2013A13158226F;
+			minimizedProjectReferenceProxies = 0;
+			preferredProjectObjectVersion = 100;
+			productRefGroup = D97FC1FC3206C5E7527451E7 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				BD87908D531B63B066FEBDF4 /* ChessCameraCoach */,
+				75D420B96359E757B04F80A4 /* ChessCameraCoachTests */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		01EED0AA0C8050837519400D /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		433FF8AB5CCEA7BF2D6B49A3 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				0800AD3B5844E4ACEB40D006 /* Assets.xcassets in Resources */,
+				545316F97F5DC4ABC8686E3B /* web in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		4BB4D5AEDFC6F2E3028B76C3 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				EF71BF654D60CB9B7CCC548B /* WebAppTests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		E75D6768733D4BA21D9FA2FF /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				5A2C2EFBA939DD8ACE262B76 /* ChessCameraCoachApp.swift in Sources */,
+				CF442DB664FFF83BAD565942 /* CoachWebView.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		080E083D8F05BF220ACFCAC4 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			name = ChessCameraCoach;
+			target = BD87908D531B63B066FEBDF4 /* ChessCameraCoach */;
+			targetProxy = C2C10C9125D1E5ED421717A4 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		296EF60F28C6565BADE90AC3 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CLANG_ENABLE_OBJC_WEAK = NO;
+				CODE_SIGN_STYLE = Automatic;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.4;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @loader_path/Frameworks";
+				PRODUCT_BUNDLE_IDENTIFIER = com.example.ChessCameraCoachTests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/ChessCameraCoach.app/ChessCameraCoach";
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		462984F627745BFCA168FC77 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CLANG_ENABLE_OBJC_WEAK = NO;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = App/Info.plist;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.board-games";
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				IPHONEOS_DEPLOYMENT_TARGET = 16.4;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.example.ChessCameraCoach;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		5727D8B900D93E97145FBE85 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.4;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
+		59447113940B5FFFBC1D1455 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CLANG_ENABLE_OBJC_WEAK = NO;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = App/Info.plist;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.board-games";
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				IPHONEOS_DEPLOYMENT_TARGET = 16.4;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.example.ChessCameraCoach;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		6026C3C1B588738F57340F64 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CLANG_ENABLE_OBJC_WEAK = NO;
+				CODE_SIGN_STYLE = Automatic;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.4;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @loader_path/Frameworks";
+				PRODUCT_BUNDLE_IDENTIFIER = com.example.ChessCameraCoachTests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/ChessCameraCoach.app/ChessCameraCoach";
+			};
+			name = Debug;
+		};
+		EA44D32356D1AD2AAD4D6EBA /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"DEBUG=1",
+					"$(inherited)",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.4;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		0F2E85AF34E460D4D6A62E3B /* Build configuration list for PBXNativeTarget "ChessCameraCoachTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				296EF60F28C6565BADE90AC3 /* Release */,
+				6026C3C1B588738F57340F64 /* Debug */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		8361F5D11696A7A7234D3733 /* Build configuration list for PBXNativeTarget "ChessCameraCoach" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				59447113940B5FFFBC1D1455 /* Release */,
+				462984F627745BFCA168FC77 /* Debug */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		D34D0EE3E791CDECD419B72F /* Build configuration list for PBXProject "ChessCameraCoach" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				EA44D32356D1AD2AAD4D6EBA /* Debug */,
+				5727D8B900D93E97145FBE85 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = 4E3814E956466606B14381BF /* Project object */;
+}

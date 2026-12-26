@@ -1,0 +1,25 @@
+# Builds the iPhone app on a Mac and runs its tests in the iPhone simulator.
+name: iPhone app
+on:
+  push:
+    branches: [main]
+    paths: ['ios/**', 'web/**', '.github/workflows/ios.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: macos-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and test
+        run: |
+          set -o pipefail
+          id=$(xcrun simctl list devices available | grep -E '^ +iPhone' | head -1 | grep -oE '[0-9A-F-]{36}')
+          xcrun simctl list devices | grep "$id"
+          xcodebuild test -project ios/ChessCameraCoach.xcodeproj -scheme ChessCameraCoach \
+            -destination "id=$id" -derivedDataPath build CODE_SIGNING_ALLOWED=NO 2>&1 | tee build.log \
+            | grep -E "error:|warning: |Test Case|TEST |BUILD |failed" || true
+          grep -E "error:|XCTAssert|Fatal" build.log | sort -u | head -10 | while read -r l; do echo "::error::$l"; done
+          grep -q "TEST SUCCEEDED" build.log

@@ -28,7 +28,7 @@ p { margin: 0; }
 button {
   font: inherit; font-weight: 600; color: var(--buff); background: #ffffff14;
   border: 0; border-radius: 12px; min-height: 46px; padding: 0 16px; cursor: pointer;
-  touch-action: manipulation; user-select: none; -webkit-user-select: none;
+  white-space: nowrap; touch-action: manipulation; user-select: none; -webkit-user-select: none;
 }
 button:active { background: #ffffff2b; }
 button:disabled { opacity: .45; cursor: default; }
@@ -131,6 +131,8 @@ dialog h2 { font-size: 26px; }
   #play-panel { grid-template-columns: 1fr; }
   #mini { width: 92px; height: 92px; }
   .panel h2 { font-size: 28px; }
+  .panel button { font-size: 15px; }
+  h1 { font-size: 32px; }
   #home { grid-template: 1fr / 1fr 1fr; }
   .intro { align-content: center; padding-top: calc(16px + env(safe-area-inset-top)); }
 }

@@ -122,8 +122,8 @@ function renderAdvice() {
     status = mine ? 'Your move' : `Waiting for ${SIDES[S.game.turn()]}`;
     const [m] = a ? line(a.pv, 1) : [];
     if (mine) {
-      title = m ? sayMove(m) : 'Thinking';
-      detail = m ? moveDetail(m) : '';
+      title = m ? sayMove(m) : S.noEngine ? 'No advice' : 'Thinking';
+      detail = m ? moveDetail(m) : S.noEngine ? 'The chess engine didn’t start. It needs iOS 16.4 or later.' : '';
       overlay.suggest(m ? arrows(m) : null);
     } else {
       title = 'Their move';
@@ -307,13 +307,19 @@ async function loop() {
 
 /* ---- Opening and closing ---- */
 
+function startEngine() {
+  if (engine) return;
+  engine = new Engine();
+  engine.ready.catch(() => { engine = null; S.noEngine = true; renderAdvice(); });
+}
+
 async function openCamera() {
   const err = $('home-error');
   err.hidden = true;
   $('open').disabled = true;
   try {
     await camera.open();
-    engine ||= new Engine();
+    startEngine();
     startAlign();
     keepAwake();
     if (!S.running) { S.running = true; loop(); }
