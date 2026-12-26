@@ -4,16 +4,14 @@ const NAMES = { p: 'Pawn', n: 'Knight', b: 'Bishop', r: 'Rook', q: 'Queen', k: '
 export const SIDES = { w: 'White', b: 'Black' };
 
 export function sayMove(m) {
-  let text;
-  if (m.flags.includes('k')) text = 'Castle kingside';
-  else if (m.flags.includes('q')) text = 'Castle queenside';
-  else text = `${NAMES[m.piece]} ${m.captured ? 'takes' : 'to'} ${m.to}`;
-  if (m.promotion) text += `, make a ${NAMES[m.promotion].toLowerCase()}`;
-  return text;
+  if (m.flags.includes('k')) return 'Castle kingside';
+  if (m.flags.includes('q')) return 'Castle queenside';
+  return `${NAMES[m.piece]} ${m.captured ? 'takes' : 'to'} ${m.to}`;
 }
 
 export function moveDetail(m) {
   const bits = [];
+  if (m.promotion) bits.push(`make it a ${NAMES[m.promotion].toLowerCase()}`);
   if (/[kq]/.test(m.flags)) bits.push(`king ${m.from} to ${m.to}`); else bits.push(`from ${m.from}`);
   if (m.san.endsWith('#')) bits.push('checkmate'); else if (m.san.endsWith('+')) bits.push('check');
   if (m.flags.includes('e')) bits.push('en passant');

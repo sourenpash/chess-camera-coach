@@ -1,0 +1,23 @@
+<!doctype html><meta charset="utf-8"><title>Simulated camera</title>
+<script type="importmap">{"imports":{"three":"/node_modules/three/build/three.module.js"}}</script>
+<script type="module">
+import { Table } from '/test/sim/scene.js';
+import { placementFromFen, moveChanges, squareIndex } from '/web/js/pieces.js';
+const q = JSON.parse(decodeURIComponent(location.hash.slice(1)) || '{}');
+const table = new Table({ width: 480, height: 640, fov: 62, distance: 12.5, elevation: 58, noise: 3, ...q });
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+let last = performance.now();
+window.setPosition = (fen) => table.setPosition(placementFromFen(fen));
+window.movePiece = async (m) => {                    // m is a verbose chess.js move
+  const from = squareIndex(m.from), to = squareIndex(m.to);
+  table.handAt(from, m.color, 0); await wait(350);
+  table.apply(moveChanges(m)); table.handAt(to, m.color, 0); await wait(350);
+  table.handAt(null);
+};
+window.reach = (sq, color) => table.handAt(sq, color, 0);
+window.knock = (b) => Object.assign(table.bump, b);
+(function draw() { const n = performance.now(); table.frame((n - last) / 1000); last = n; setTimeout(draw, 30); })();
+window.stream = () => table.canvas.captureStream(20);
+window.table = table;
+window.ready = true;
+</script>

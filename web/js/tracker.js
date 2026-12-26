@@ -130,6 +130,7 @@ export class BoardTracker {
     this.vote = null;
     this.oddSince = null;
     this.lostSince = null;
+    this.lookedAt = 0;
     this.quietSince = null;
     return true;
   }
@@ -237,9 +238,9 @@ export class BoardTracker {
     const waited = now - this.oddSince;
     if (read.strange > 0.2) {
       // Most of the picture disagrees: an arm is resting there or the phone moved.
-      if (this.lostSince === null) this.lostSince = now;
-      if (now - this.lostSince > 1200) { this.lostSince = now; if (this.relocate(frame)) return out('settling'); }
-      return out(waited > 900 ? 'blocked' : 'settling');
+      if (this.lostSince === null) this.lostSince = this.lookedAt = now;
+      if (now - this.lookedAt > 1200) { this.lookedAt = now; if (this.relocate(frame)) return out('settling'); }
+      return out(now - this.lostSince > 4000 ? 'lost' : waited > 900 ? 'blocked' : 'settling');
     }
     this.lostSince = null;
     if (waited > 800 && catchUp) {
@@ -249,6 +250,8 @@ export class BoardTracker {
         return out('move', { move: deep.best.id, margin: deep.margin });
       }
     }
+    // A move leaves a few odd squares; an arm leaves a trail of them.
+    if (read.oddCells > 4) return out(waited > 900 ? 'blocked' : 'settling');
     if (waited > 1600) return out('unsure', { guesses: read.top.slice(0, 3).filter((c) => c.score > 0).map((c) => c.id) });
     return out('settling');
   }

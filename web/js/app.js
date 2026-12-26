@@ -120,7 +120,7 @@ function renderAdvice() {
     overlay.suggest(null);
   } else {
     status = mine ? 'Your move' : `Waiting for ${SIDES[S.game.turn()]}`;
-    const [m, reply] = a ? line(a.pv, 2) : [];
+    const [m] = a ? line(a.pv, 1) : [];
     if (mine) {
       title = m ? sayMove(m) : 'Thinking';
       detail = m ? moveDetail(m) : '';
@@ -130,13 +130,12 @@ function renderAdvice() {
       detail = m ? `Best for them: ${sayMove(m).toLowerCase()}` : '';
       overlay.suggest(null);
     }
-    void reply;
   }
-  if (!end && S.seen === 'blocked') { dot = 'warn'; status = 'Something is covering the board'; }
-  if (!end && S.seen === 'lost') { dot = 'warn'; status = 'I can’t see the board'; }
+  if (!end && S.seen === 'blocked') { dot = 'warn'; status = 'Something is in the way'; }
+  if (!end && S.seen === 'lost') { dot = 'warn'; status = 'I can’t see the board'; detail = 'Point the phone at all 64 squares.'; }
   if (!end && S.seen === 'unsure') {
-    dot = 'warn'; status = 'A piece moved, but I’m not sure where';
-    title = 'Which move was it?';
+    dot = 'warn'; status = 'I’m not sure what moved';
+    title = 'Which move?';
     detail = S.guesses.length ? '' : 'Tap Fix board and show me.';
     overlay.suggest(null);
     buttons = S.guesses.map((id) => [line(id.split(' '), 2).map((m) => m.san).join(' '), () => { play(id.split(' ')); tracker.setPosition(position(), { relearn: true }); S.seen = 'watching'; renderAdvice(); }]);
@@ -148,6 +147,8 @@ function renderAdvice() {
   $('dot').className = `dot ${dot}`;
   $('status').textContent = status;
   if ($('move').textContent !== title) $('move').textContent = title;
+  $('move').dataset.advice = !end && mine && a && S.seen !== 'unsure' ? a.pv[0] : '';
+  $('move').classList.toggle('long', title.length > 15);
   $('detail').textContent = detail;
   choices.hidden = !buttons.length;
   choices.replaceChildren(...buttons.map(([text, fn]) => Object.assign(document.createElement('button'), { type: 'button', textContent: text, onclick: fn })));
@@ -214,9 +215,11 @@ function alignStep(frame) {
   const o = orientBoard(frame, hit.corners, position());
   const good = o.fit >= GOOD_FIT && o.whole;
   S.found = { ...o, frame };
-  overlay.outline(o.corners, { good, grid: true, side: o.fit >= GOOD_FIT ? S.side : null });
+  // While the pieces do not match, show what was seen rather than the best guess.
+  const fits = o.fit >= GOOD_FIT;
+  overlay.outline(fits ? o.corners : hit.corners, { good, grid: true, side: fits ? S.side : null });
   $('start').disabled = !good;
-  if (good) sayAlign('Board found', `The thick edge is your side. Keep the phone still, then start.`, 'on');
+  if (good) sayAlign('Board found', 'The orange edge is your side. Keep the phone still, then start.', 'on');
   else if (!o.whole) sayAlign('Move back a little', 'The whole board needs to be in the picture.', 'warn');
   else sayAlign('Pieces don’t match', placed(), 'warn');
 }
@@ -241,8 +244,8 @@ function setManual() {
     overlay.drag(o.corners, show, settle);
     // Unusual sets may never reach a high score, so the player decides here.
     $('start').disabled = false;
-    if (o.fit >= GOOD_FIT) sayAlign('That fits', 'The thick edge should be your side.', 'on');
-    else sayAlign('Drag the corners', `${placed()} The thick edge should be your side.`);
+    if (o.fit >= GOOD_FIT) sayAlign('That fits', 'The orange edge should be your side.', 'on');
+    else sayAlign('Drag the corners', `${placed()} The orange edge should be your side.`);
   };
   overlay.size(w, h);
   show(c);
@@ -363,6 +366,8 @@ const E = { on: false, pos: null, piece: 1, turn: 'w', picked: null };
 
 function openSheet() { E.on = false; E.picked = null; $('sheet').showModal(); renderSheet(); }
 
+function startEditing() { Object.assign(E, { on: true, pos: position(), turn: S.game.turn(), picked: null }); renderSheet(); }
+
 function renderSheet() {
   const last = S.game.history({ verbose: true }).at(-1);
   $('sheet-tools').hidden = E.on; $('edit-tools').hidden = $('palette').hidden = !E.on;
@@ -436,14 +441,16 @@ $('quit-align').onclick = goHome;
 $('quit').onclick = goHome;
 $('undo').onclick = undo;
 $('check').onclick = $('mini').onclick = openSheet;
+$('edit-done').onclick = useEdited;
+$('setup').onclick = () => { openSheet(); startEditing(); };
 $('sheet-close').onclick = () => $('sheet').close();
 $('sheet-undo').onclick = () => { E.picked = null; undo(); };
 $('realign').onclick = () => { $('sheet').close(); startAlign(); };
-$('edit').onclick = () => { Object.assign(E, { on: true, pos: position(), turn: S.game.turn(), picked: null }); renderSheet(); };
+$('edit').onclick = startEditing;
 $('edit-turn').onclick = () => { E.turn = E.turn === 'w' ? 'b' : 'w'; $('sheet-error').hidden = true; renderSheet(); };
 $('edit-start').onclick = () => { E.pos = placementFromFen(START_FEN); E.turn = 'w'; renderSheet(); };
 $('edit-clear').onclick = () => { E.pos = new Uint8Array(64); renderSheet(); };
-$('edit-cancel').onclick = () => { E.on = false; $('sheet-error').hidden = true; renderSheet(); };
+$('edit-cancel').onclick = () => { E.on = false; $('sheet-error').hidden = true; if (S.phase === 'align') $('sheet').close(); else renderSheet(); };
 
 drawBoard($('hero-board'), Array.from(placementFromFen('r1bqkbnr/pppp1ppp/2n5/4p3/4P3/8/PPPP1PPP/RNBQKBNR'), (p) => (p ? pieceLetter(p) : '')));
 showResume();
