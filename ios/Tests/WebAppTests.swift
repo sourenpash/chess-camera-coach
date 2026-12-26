@@ -13,7 +13,9 @@ final class WebAppTests: XCTestCase {
         view.load(URLRequest(url: CoachWebView.home))
         // The big home-screen board is drawn by the app's own script.
         for _ in 0..<100 {
-            if try await view.evaluateJavaScript("document.querySelectorAll('#hero-board .sq').length") as? Int == 64 { return }
+            // Asking while the page is still being swapped in can fail, so just ask again.
+            let squares = try? await view.evaluateJavaScript("document.querySelectorAll('#hero-board .sq').length")
+            if squares as? Int == 64 { return }
             try await Task.sleep(for: .milliseconds(200))
         }
         XCTFail("The app did not start")

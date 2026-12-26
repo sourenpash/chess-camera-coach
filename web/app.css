@@ -90,7 +90,8 @@ body[data-phase=play] .outline polygon { stroke: #ffffff59; stroke-width: 1.5; }
 .dot.on { background: #8fe3a8; }
 .dot.warn { background: #ffc14d; }
 #detail, #align-help { color: var(--dim); }
-#choices button { background: var(--buff); color: var(--deep); padding: 0 14px; }
+#choices { gap: 6px; }
+#choices button { background: var(--buff); color: var(--deep); padding: 0 11px; font-size: 16px; }
 #score { display: grid; gap: 4px; font-size: 15px; color: var(--dim); margin-top: 2px; }
 .bar { height: 6px; border-radius: 3px; background: #00000059; overflow: hidden; }
 .bar i { display: block; height: 100%; width: 50%; background: var(--buff); transition: width .4s; }

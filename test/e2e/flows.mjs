@@ -138,6 +138,14 @@ const flows = {
     ok('with its moves', (await u.moves()) === 'g1f3 d7d5');
     await u.context.close();
   },
+  async refused() {
+    const t = await open();
+    await t.page.evaluate(() => { navigator.mediaDevices.getUserMedia = async () => { throw new DOMException('no', 'NotAllowedError'); }; });
+    await t.click('Open camera');
+    ok('refusing the camera is explained', await t.until(() => /Allow it in Settings/.test(document.getElementById('home-error').textContent) && document.body.dataset.phase === 'home'));
+    await t.shot('refused');
+    await t.context.close();
+  },
   async interruptions() {
     const t = await open();
     await t.begin();

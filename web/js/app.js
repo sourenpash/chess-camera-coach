@@ -136,7 +136,7 @@ function renderAdvice() {
   if (!end && S.seen === 'unsure') {
     dot = 'warn'; status = 'I’m not sure what moved';
     title = 'Which move?';
-    detail = S.guesses.length ? '' : 'Tap Fix board and show me.';
+    detail = S.guesses.length ? 'Tap it here, or show me with Fix board.' : 'Show me with Fix board.';
     overlay.suggest(null);
     buttons = S.guesses.map((id) => [line(id.split(' '), 2).map((m) => m.san).join(' '), () => { play(id.split(' ')); tracker.setPosition(position(), { relearn: true }); S.seen = 'watching'; renderAdvice(); }]);
     if (S.banned) [status, title, detail, buttons] = ['Move undone', 'Move it back', 'Put the piece back, or tap Fix board.', []];
@@ -334,29 +334,30 @@ function startEngine() {
 }
 
 async function openCamera() {
-  const err = $('home-error');
-  err.hidden = true;
-  $('open').disabled = true;
+  // Show the live screen first: iOS may not run a video that is hidden.
+  startAlign();
+  sayAlign('Starting the camera', 'Allow the camera if you’re asked.');
   try {
     await camera.open();
-    startEngine();
-    startAlign();
-    keepAwake();
-    if (!S.running) { S.running = true; loop(); }
   } catch (e) {
-    err.textContent = e instanceof CameraError ? e.message : `Something went wrong: ${e.message}`;
-    err.hidden = false;
+    goHome(e instanceof CameraError ? e.message : `Something went wrong: ${e.message}`);
+    return;
   }
-  $('open').disabled = false;
+  S.lookSince = performance.now();
+  startEngine();
+  keepAwake();
+  if (!S.running) { S.running = true; loop(); }
 }
 
-function goHome() {
+function goHome(problem = '') {
   S.running = false;
   camera.close();
   engine?.stop();
   wake?.release().catch(() => {}); wake = null;
   overlay.outline(null); overlay.suggest(null); overlay.drag(null);
   setPhase('home');
+  $('home-error').textContent = problem;
+  $('home-error').hidden = !problem;
   showResume();
 }
 
@@ -384,11 +385,7 @@ async function reopenCamera() {
   if (document.visibilityState !== 'visible') return;
   await new Promise((r) => setTimeout(r, 700));
   if (!S.running || camera.live) return;               // it often comes back by itself
-  try { await camera.open(); } catch (e) {
-    goHome();
-    $('home-error').textContent = e.message;
-    $('home-error').hidden = false;
-  }
+  try { await camera.open(); } catch (e) { goHome(e.message); }
 }
 
 document.addEventListener('visibilitychange', () => {
@@ -472,8 +469,7 @@ $('open').onclick = () => { S.side = document.querySelector('[name=side]:checked
 $('start').onclick = startPlay;
 $('manual').onclick = setManual;
 $('turn').onclick = turnBoard;
-$('quit-align').onclick = goHome;
-$('quit').onclick = goHome;
+$('quit-align').onclick = $('quit').onclick = () => goHome();
 $('undo').onclick = undo;
 $('check').onclick = $('mini').onclick = openSheet;
 $('edit-done').onclick = useEdited;
