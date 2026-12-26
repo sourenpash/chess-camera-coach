@@ -31,6 +31,14 @@ function radiusAt(type, t) {
   return RADIUS[type] * Math.max(r, PROFILE_WIDE[type] || 0);
 }
 
+// Per type: [height, sure radius squared, doubtful radius squared] up the piece.
+// Pieces are rarely centred and sets differ, so the rim stays doubtful.
+const STEPS = 14;
+const SLICES = HEIGHT.map((h, t) => Array.from({ length: STEPS + 1 }, (_, s) => {
+  const z = (s / STEPS) * h * 1.15, frac = z / h, r = radiusAt(t, Math.min(1, frac));
+  return [z, frac <= 0.92 ? Math.max(0, r - 0.07) ** 2 : 0, (r + 0.12) ** 2];
+}));
+
 const PX = new Float32Array(POINTS), PY = new Float32Array(POINTS), OWN = new Uint8Array(POINTS);
 for (let s = 0, i = 0; s < 64; s++)
   for (let b = 0; b < GRID; b++)
@@ -77,7 +85,7 @@ export class SightLines {
       const [x, y] = project(H, PX[i], PY[i]);
       this.inView[i] = x >= 1 && y >= 1 && x < width - 2 && y < height - 2 ? 1 : 0;
     }
-    const STEPS = 14, TOP = 1.75;
+    const TOP = 1.75;
     for (let i = 0; i < POINTS; i++) {
       const list = [];
       const dx = (cx - PX[i]) / cz, dy = (cy - PY[i]) / cz;
@@ -89,17 +97,14 @@ export class SightLines {
           // Closest approach of the line of sight to the square's centre.
           const l2 = dx * dx + dy * dy;
           const zc = l2 ? Math.max(0, Math.min(TOP, ((qx - PX[i]) * dx + (qy - PY[i]) * dy) / l2)) : 0;
-          if (Math.hypot(PX[i] + dx * zc - qx, PY[i] + dy * zc - qy) > 0.55) continue;
+          const nx = PX[i] + dx * zc - qx, ny = PY[i] + dy * zc - qy;
+          if (nx * nx + ny * ny > 0.3) continue;
           const sure = new Float32Array(6).fill(-1), maybe = new Float32Array(6).fill(-1);
           let any = false;
           for (let t = 0; t < 6; t++)
-            for (let s = 0; s <= STEPS; s++) {
-              const z = (s / STEPS) * HEIGHT[t] * 1.15;
-              const dist = Math.hypot(PX[i] + dx * z - qx, PY[i] + dy * z - qy);
-              const frac = z / HEIGHT[t];
-              // Pieces are rarely centred and sets differ, so keep a doubtful rim.
-              if (frac <= 0.92 && dist < radiusAt(t, frac) - 0.07) { sure[t] = z; any = true; }
-              else if (dist < radiusAt(t, Math.min(1, frac)) + 0.12) { maybe[t] = z; any = true; }
+            for (const [z, in2, out2] of SLICES[t]) {
+              const ex = PX[i] + dx * z - qx, ey = PY[i] + dy * z - qy, d2 = ex * ex + ey * ey;
+              if (d2 < in2) { sure[t] = z; any = true; } else if (d2 < out2) { maybe[t] = z; any = true; }
             }
           if (any) { list.push({ sq: f + 8 * r, sure, maybe }); this.pointsOf[f + 8 * r].push(i); }
         }

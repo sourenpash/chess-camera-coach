@@ -3,26 +3,8 @@ import { Table } from './scene.js';
 import { Chess } from '/web/vendor/chess.js';
 import { BoardTracker, orientBoard } from '/web/js/tracker.js';
 import { detectBoard } from '/web/js/detect.js';
+import { candidatesFor, pairsFor } from '/web/js/moves.js';
 import { placementFromFen, moveChanges, squareIndex } from '/web/js/pieces.js';
-
-export function candidatesFor(game) {
-  return game.moves({ verbose: true }).filter((m) => !m.promotion || m.promotion === 'q')
-    .map((m) => ({ id: m.from + m.to + (m.promotion || ''), changes: moveChanges(m) }));
-}
-
-/** Every legal pair of moves, for when one went unseen. */
-export function pairsFor(game) {
-  const out = [];
-  for (const a of candidatesFor(game)) {
-    game.move({ from: a.id.slice(0, 2), to: a.id.slice(2, 4), promotion: a.id[4] });
-    for (const b of candidatesFor(game)) {
-      const m = new Map(a.changes); for (const [s, p] of b.changes) m.set(s, p);
-      out.push({ id: `${a.id} ${b.id}`, changes: [...m] });
-    }
-    game.undo();
-  }
-  return out;
-}
 
 window.playGame = async (opts, moves, { snapshotEvery = 0, step = 0.13, trace = false } = {}) => {
   const table = new Table(opts), game = new Chess();

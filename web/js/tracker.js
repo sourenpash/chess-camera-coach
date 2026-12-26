@@ -35,15 +35,19 @@ function brighten(px) {
   return px;
 }
 
+/** Agreement needed to believe the pieces really stand in the given position. */
+export const GOOD_FIT = 0.88;
+
 /**
  * Which way round is the board? Tries all four rotations of the corners
  * against a known position and keeps the one whose colours separate best.
  * The detector can also be a row out when part of the board is off screen or
  * hidden, so neighbouring placements are tried too.
+ * Pass nudge: false to trust the corners and only work out the rotation.
  * Returns { corners, fit, whole } where fit is the share of points that agree
  * and whole says whether the entire board is in the picture.
  */
-export function orientBoard(frame, corners, pos) {
+export function orientBoard(frame, corners, pos, { nudge = true } = {}) {
   let best = null;
   const consider = (c) => {
     const r = readability(frame, c, pos);
@@ -54,8 +58,8 @@ export function orientBoard(frame, corners, pos) {
   const cross = (b[0] - a[0]) * (d[1] - a[1]) - (b[1] - a[1]) * (d[0] - a[0]);
   const ring = cross > 0 ? [...corners].reverse() : corners;
   for (let k = 0; k < 4; k++) consider(rotateCorners(ring, k));
-  const H = homographyFromCorners(best.corners);
-  if (H) for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) {
+  const H = nudge && homographyFromCorners(best.corners);
+  if (H && best.fit < 0.93) for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) {
     if (!dx && !dy) continue;
     const c = [[0, 0], [8, 0], [8, 8], [0, 8]].map(([x, y]) => project(H, x + dx, y + dy));
     if (isUsableQuad(c, 400)) consider(c);
@@ -157,7 +161,8 @@ export class BoardTracker {
   }
 
   /**
-   * candidates: [{ id, changes: [[square, piece], ...] }]
+   * candidates: [{ id, changes: [[square, piece], ...], slow }], where slow
+   * marks moves that need a longer look.
    * catchUp: optional function returning candidates two moves deep, used when
    * no single move fits because an earlier one went unseen.
    * Returns { state, move?, guesses?, corners }, where state is one of
@@ -209,10 +214,19 @@ export class BoardTracker {
       this.#drift(this.avg, now - this.quietSince > 4000);
       return out('watching');
     }
+    // One move fits well but leaves something over: perhaps two were played.
+    if (!read.clear && catchUp && read.best.score > 60 && read.oddCells && read.oddCells <= 4) {
+      const deep = this.read(this.avg, catchUp());
+      if (deep.clear && !deep.best.cand.slow && deep.margin > 25) {
+        this.lastRead = deep;
+        return out('move', { move: deep.best.id, margin: deep.margin });
+      }
+    }
+    if (read.clear && read.best.cand.slow && now - this.stillSince < 1300) return out('settling');
     if (read.clear) {
       this.lostSince = null;
       // Overwhelming evidence needs no second look; hands may be back in a moment.
-      if (read.best.score > 60 && read.margin > 40 && read.strange < 0.03) return out('move', { move: read.best.id, margin: read.margin });
+      if (read.best.score > 60 && read.margin > 40 && read.strange < 0.02) return out('move', { move: read.best.id, margin: read.margin });
       if (this.vote && this.vote.id === read.best.id) {
         if (now - this.vote.since >= 180) return out('move', { move: read.best.id, margin: read.margin });
       } else this.vote = { id: read.best.id, since: now };
@@ -228,9 +242,9 @@ export class BoardTracker {
       return out(waited > 900 ? 'blocked' : 'settling');
     }
     this.lostSince = null;
-    if (waited > 500 && catchUp) {
+    if (waited > 800 && catchUp) {
       const deep = this.read(this.avg, catchUp(), waited > 900);
-      if (deep.clear && deep.best.score > read.best.score + 20) {
+      if (deep.clear && deep.best.score > read.best.score + 20 && !(deep.best.cand.slow && waited < 1500)) {
         this.lastRead = deep;
         return out('move', { move: deep.best.id, margin: deep.margin });
       }
@@ -301,9 +315,11 @@ export class BoardTracker {
     }
     strange /= POINTS;
     const oddCells = perCell.reduce((n, c) => n + (c > GRID_ODD ? 1 : 0), 0);
+    // A hand that pauses over the board hides squares and can pass for a piece,
+    // so nothing may be left unexplained.
     // A half-finished move (king castled, rook not yet) leaves a square whose
     // picture flatly contradicts the move, so no square may score badly.
-    const clear = best.score > (patient ? 12 : 26) && margin > Math.max(patient ? 8 : 16, 0.12 * best.score) && best.weakest > -16 && strange < 0.07 && oddCells <= 3;
+    const clear = best.score > (patient ? 12 : 26) && margin > Math.max(patient ? 8 : 16, 0.12 * best.score) && best.weakest > -16 && strange < 0.07 && oddCells <= (patient ? 1 : 0);
     // Something still moving on the squares in question means wait.
     const stirring = best.cand ? best.cand.changes.some(([s]) => this.stir[s] > 5) : false;
     const quiet = !clear && best.score < 9 && changed / POINTS < 0.03 && oddCells <= 1;
@@ -392,4 +408,4 @@ export class BoardTracker {
   }
 }
 
-const GRID_ODD = 14;           // unexplained points (of 36) that make a square odd
+const GRID_ODD = 9;            // unexplained points (of 36) that make a square odd
