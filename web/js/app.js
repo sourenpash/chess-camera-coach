@@ -139,6 +139,7 @@ function renderAdvice() {
     detail = S.guesses.length ? '' : 'Tap Fix board and show me.';
     overlay.suggest(null);
     buttons = S.guesses.map((id) => [line(id.split(' '), 2).map((m) => m.san).join(' '), () => { play(id.split(' ')); tracker.setPosition(position(), { relearn: true }); S.seen = 'watching'; renderAdvice(); }]);
+    if (S.banned) [status, title, detail, buttons] = ['Move undone', 'Move it back', 'Put the piece back, or tap Fix board.', []];
   } else if (S.promo) {
     detail = 'Read as a new queen. Something else?';
     buttons = [['Rook', 'r'], ['Bishop', 'b'], ['Knight', 'n']].map(([name, p]) => [name, () => promoteTo(p)]);
@@ -273,7 +274,7 @@ function startPlay() {
 
 function playStep(frame, now) {
   const before = S.seen;
-  const r = tracker.process(frame, S.game.isGameOver() ? [] : S.cands, now, pairs);
+  const r = tracker.process(frame, S.game.isGameOver() ? [] : S.cands, now, S.banned ? null : pairs);
   if (r.reason === 'resized') { startAlign(); return; }        // the phone was turned
   if (r.corners) overlay.outline(r.corners);
   if (r.state === 'move') {
@@ -283,8 +284,11 @@ function playStep(frame, now) {
     renderAdvice();
     return;
   }
-  if (r.state === 'watching') S.banned = S.banned && (S.cands = null, null);
-  if (!S.cands) S.cands = candidatesFor(S.game, S.banned);
+  if (r.state === 'watching' && S.banned) {
+    // The pieces are back where they were, so the move may be played again.
+    S.banned = null;
+    S.cands = candidatesFor(S.game);
+  }
   if (['watching', 'blocked', 'unsure', 'lost'].includes(r.state)) S.seen = r.state;
   if (r.state === 'moving' && before !== 'unsure') S.seen = 'watching';
   if (r.state === 'unsure') {

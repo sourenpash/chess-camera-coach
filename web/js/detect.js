@@ -248,7 +248,9 @@ function placeWindow(at, lattice, w, h) {
     const [i, j] = k.split(',').map(Number);
     i0 = Math.min(i0, i); i1 = Math.max(i1, i); j0 = Math.min(j0, j); j1 = Math.max(j1, j);
   }
-  if (i1 - i0 > 10 || j1 - j0 > 10) return null;
+  // The lattice may run on into lettering or pieces beyond the board; the
+  // window below sorts that out as long as it is not hopeless.
+  if (i1 - i0 > 16 || j1 - j0 > 16) return null;
   const lo = [i0 - 8, j0 - 8], N = 27;
   const inside = (x, y) => x > 1 && y > 1 && x < w - 2 && y < h - 2;
   const steps = [];

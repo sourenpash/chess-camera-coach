@@ -28,7 +28,7 @@ export class Engine {
     this.searching = false;
     this.queued = null;
     this.current = null;
-    this.ready = launch(SCRIPT, WASM, 12000).catch(launchFromMemory).then((w) => {
+    this.ready = launch(SCRIPT, WASM, 6000).catch(launchFromMemory).then((w) => {
       this.worker = w;
       w.onmessage = (e) => this.#line(String(e.data));
       if (this.queued) { const next = this.queued; this.queued = null; this.#start(next); }

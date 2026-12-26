@@ -12,7 +12,7 @@ jobs:
     runs-on: macos-latest
     timeout-minutes: 25
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Build and test
         run: |
           set -o pipefail
@@ -21,5 +21,5 @@ jobs:
           xcodebuild test -project ios/ChessCameraCoach.xcodeproj -scheme ChessCameraCoach \
             -destination "id=$id" -derivedDataPath build CODE_SIGNING_ALLOWED=NO 2>&1 | tee build.log \
             | grep -E "error:|warning: |Test Case|TEST |BUILD |failed" || true
-          grep -E "error:|XCTAssert|Fatal" build.log | sort -u | head -10 | while read -r l; do echo "::error::$l"; done
+          { grep -E "error:|XCTAssert|Fatal" build.log || true; } | sort -u | head -10 | sed 's/^/::error::/'
           grep -q "TEST SUCCEEDED" build.log

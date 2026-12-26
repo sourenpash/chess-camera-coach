@@ -23,11 +23,11 @@
   <div class="intro">
     <h1>Chess Camera Coach</h1>
     <p>Stand your phone so it can see the whole board. It follows the game and shows you the best move.</p>
-    <fieldset class="sides">
-      <legend>I’m playing</legend>
+    <div class="sides" role="radiogroup" aria-labelledby="side-label">
+      <b id="side-label">I’m playing</b>
       <label><input type="radio" name="side" value="w" checked><span>White</span></label>
       <label><input type="radio" name="side" value="b"><span>Black</span></label>
-    </fieldset>
+    </div>
     <button id="open" class="primary" type="button">Open camera</button>
     <button id="resume" type="button" hidden>Continue last game</button>
     <p id="home-error" class="problem" role="alert" hidden></p>
